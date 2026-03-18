@@ -495,12 +495,13 @@ const HORA_LIMITE_M = 51;
 let fbDb;
 let DIR_PASSWORD = DIR_PASSWORD_DEFAULT;
 let pwdLoaded = false;
-let selectedDate = new Date().toISOString().split('T')[0]; // hoy en ISO
+let selectedDate = new Date().toISOString().split('T')[0];
 let knownKeys = new Set();
 let firstLoad = true;
 let availableDates = [];
 let allResumen = {};
 let allAsistencia = {};
+let allTeachers = []; // lista activa de docentes para filtrar eliminados
 
 // ══════════════════════════════════════
 // UTILS
@@ -730,7 +731,20 @@ function renderFeed(records) {
     list.innerHTML = `<div class="feed-empty"><div class="ei">📂</div><p>Sin registros para este día aún</p></div>`;
     cnt.textContent = '0 registros'; return;
   }
-  const arr = Object.values(records).sort((a,b) => (a.ts||0) - (b.ts||0));
+
+  let arr = Object.values(records).sort((a,b) => (a.ts||0) - (b.ts||0));
+
+  // Filtrar docentes eliminados (si tenemos la lista activa)
+  if(allTeachers.length > 0) {
+    const activeDNIs = new Set(allTeachers.map(t => t.dni));
+    arr = arr.filter(r => activeDNIs.has(r.dni));
+  }
+
+  if(arr.length === 0) {
+    list.innerHTML = `<div class="feed-empty"><div class="ei">📂</div><p>Sin registros para este día aún</p></div>`;
+    cnt.textContent = '0 registros'; return;
+  }
+
   cnt.textContent = `${arr.length} registro${arr.length !== 1 ? 's' : ''}`;
   list.innerHTML = arr.map(r => {
     const tarde = isLate(r.hora);
@@ -830,7 +844,14 @@ function computeDayStats(isoDate) {
   const records = allAsistencia[isoDate] || {};
   const res     = allResumen[isoDate]    || {};
   const total   = res.total || 0;
-  const arr     = Object.values(records);
+
+  // Filtrar docentes eliminados
+  let arr = Object.values(records);
+  if(allTeachers.length > 0) {
+    const activeDNIs = new Set(allTeachers.map(t => t.dni));
+    arr = arr.filter(r => activeDNIs.has(r.dni));
+  }
+
   const puntuales = arr.filter(r => !isLate(r.hora)).length;
   const tardes    = arr.filter(r =>  isLate(r.hora)).length;
   const presentes = arr.length;
@@ -1305,9 +1326,7 @@ function initFirebase() {
     if(firebase.messaging && firebase.messaging.isSupported()) {
       try {
         window._fbMessaging = firebase.messaging();
-        // Handle foreground messages
         window._fbMessaging.onMessage(payload => {
-          console.log('[FCM] Mensaje en primer plano:', payload);
           const nombre = payload.notification?.title || 'Docente';
           const body   = payload.notification?.body  || '';
           const tarde  = body.toLowerCase().includes('tard');
@@ -1317,6 +1336,12 @@ function initFirebase() {
     }
 
     fbDb.ref('.info/connected').on('value', snap => setConn(snap.val() ? 'live' : 'offline'));
+
+    // Watch teachers list — para saber quiénes siguen activos
+    fbDb.ref('teachers').on('value', snap => {
+      const data = snap.val();
+      allTeachers = !data ? [] : (Array.isArray(data) ? data : Object.values(data));
+    });
 
     // Watch all resumen data
     fbDb.ref('resumen').on('value', snap => {
