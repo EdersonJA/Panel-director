@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel del Director — Asistencia Docente</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.3.0/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.3.0/firebase-database-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.3.0/firebase-messaging-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{
+  --navy:#0a1628;--navy2:#112240;--blue:#1a3a6b;
+  --accent:#c9a84c;--accent2:#e8c96b;
+  --white:#f8f6f0;--gray:#8892a4;
+  --green:#2ecc71;--red:#e74c3c;--orange:#f39c12;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--navy);color:var(--white);font-family:'DM Sans',sans-serif;min-height:100vh;}
+
+/* ── LOCK ── */
+#lockScreen{
+  position:fixed;inset:0;
+  background:linear-gradient(135deg,var(--navy) 0%,#0d1f3f 50%,#071020 100%);
+  display:flex;align-items:center;justify-content:center;z-index:9999;
+}
+#lockScreen::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 30% 20%,rgba(201,168,76,.08) 0%,transparent 60%),
+              radial-gradient(ellipse at 70% 80%,rgba(26,58,107,.3) 0%,transparent 60%);
+}
+.lock-box{
+  position:relative;background:rgba(255,255,255,.04);
+  border:1px solid rgba(201,168,76,.2);border-radius:24px;
+  padding:48px 56px;text-align:center;backdrop-filter:blur(20px);
+  max-width:420px;width:90%;
+  box-shadow:0 40px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1);
+}
+.lock-icon-area{
+  width:90px;height:90px;border-radius:50%;
+  background:rgba(201,168,76,.1);border:2px solid rgba(201,168,76,.3);
+  margin:0 auto 24px;display:flex;align-items:center;justify-content:center;font-size:38px;
+}
+.lock-box h1{font-family:'Playfair Display',serif;font-size:24px;font-weight:700;color:var(--white);margin-bottom:6px;}
+.lock-box p{color:var(--gray);font-size:14px;margin-bottom:28px;}
+.lock-input-wrap{position:relative;margin-bottom:14px;}
+.lock-input-wrap input{
+  width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  border-radius:12px;padding:14px 48px 14px 16px;color:var(--white);font-size:16px;
+  letter-spacing:3px;transition:border-color .2s;font-family:'DM Sans',sans-serif;
+}
+.lock-input-wrap input:focus{outline:none;border-color:var(--accent);}
+.lock-input-wrap input::placeholder{letter-spacing:normal;color:rgba(255,255,255,.25);}
+.eye-btn-lock{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--gray);cursor:pointer;font-size:18px;}
+.btn-unlock{
+  width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  color:var(--navy);border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:600;
+  cursor:pointer;transition:transform .15s,box-shadow .15s;font-family:'DM Sans',sans-serif;
+}
+.btn-unlock:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(201,168,76,.35);}
+.lock-error{color:var(--red);font-size:13px;margin-top:10px;min-height:20px;}
+#directorApp{display:none;}
+
+/* ── NOTIF BANNER ── */
+#notifBanner{
+  background:rgba(201,168,76,.1);border-bottom:1px solid rgba(201,168,76,.2);
+  padding:10px 24px;display:none;align-items:center;gap:10px;font-size:13px;color:var(--accent);
+}
+#notifBanner button{
+  margin-left:auto;padding:5px 14px;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;color:var(--navy);font-weight:700;font-size:12px;cursor:pointer;
+}
+
+/* ── HEADER ── */
+header{
+  background:linear-gradient(90deg,var(--navy2) 0%,var(--blue) 100%);
+  border-bottom:2px solid rgba(201,168,76,.3);
+  padding:0 24px;display:flex;align-items:center;justify-content:space-between;
+  height:72px;position:sticky;top:0;z-index:100;box-shadow:0 4px 30px rgba(0,0,0,.3);
+}
+.header-left{display:flex;align-items:center;gap:14px;}
+.logo-circle{width:46px;height:46px;border-radius:50%;background:rgba(201,168,76,.15);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px;}
+.header-title h1{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;line-height:1;}
+.header-title p{color:var(--accent);font-size:11px;font-weight:500;letter-spacing:1px;text-transform:uppercase;margin-top:2px;}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.live-time{font-size:13px;color:var(--gray);font-weight:500;}
+.conn-badge{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;display:flex;align-items:center;gap:5px;background:rgba(136,146,164,.1);color:var(--gray);border:1px solid rgba(136,146,164,.25);transition:all .3s;}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--gray);transition:background .3s;}
+.conn-badge.live{background:rgba(46,204,113,.12);color:var(--green);border-color:rgba(46,204,113,.3);}
+.conn-badge.live .conn-dot{background:var(--green);animation:pulse 2s infinite;}
+.conn-badge.offline{background:rgba(231,76,60,.12);color:var(--red);border-color:rgba(231,76,60,.3);}
+.conn-badge.offline .conn-dot{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── TABS NAV ── */
+.nav-tabs{display:flex;gap:4px;margin-bottom:24px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:6px;}
+.nav-tab{flex:1;text-align:center;padding:10px 6px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;color:var(--gray);transition:all .2s;border:none;background:none;font-family:'DM Sans',sans-serif;}
+.nav-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--navy);}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+/* ── TOOLBAR ── */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
+.btn{display:flex;align-items:center;gap:6px;padding:9px 16px;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .2s;white-space:nowrap;}
+.btn-gold{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--navy);}
+.btn-gold:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(201,168,76,.4);}
+.btn-primary{background:linear-gradient(135deg,var(--blue),#1e4a8a);color:var(--white);}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(26,58,107,.5);}
+.btn-outline{background:transparent;color:var(--white);border:1px solid rgba(255,255,255,.15);}
+.btn-outline:hover{background:rgba(255,255,255,.07);}
+
+/* ── DATE TABS ── */
+.date-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;}
+.date-tab{padding:7px 16px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:var(--gray);transition:all .2s;}
+.date-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--navy);border-color:transparent;}
+
+/* ── STATS ── */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin-bottom:20px;}
+.stat-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:18px;text-align:center;}
+.stat-num{font-family:'Playfair Display',serif;font-size:32px;font-weight:900;line-height:1;margin-bottom:5px;}
+.stat-label{font-size:11px;color:var(--gray);text-transform:uppercase;letter-spacing:.8px;}
+.stat-num.gold{color:var(--accent);}.stat-num.green{color:var(--green);}.stat-num.red{color:var(--red);}.stat-num.orange{color:var(--orange);}
+
+/* ── STATUS BAR ── */
+.system-status-bar{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);font-size:13px;}
+.sys-open{color:var(--green);}.sys-closed{color:var(--red);}
+
+/* ── FEED ── */
+.feed-section{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:20px;overflow:hidden;margin-bottom:24px;}
+.feed-header{padding:18px 22px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.feed-header h3{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;}
+.feed-empty{text-align:center;padding:48px 20px;color:var(--gray);font-size:15px;}
+.feed-empty .ei{font-size:44px;margin-bottom:10px;}
+#feedList{max-height:480px;overflow-y:auto;}
+.feed-item{display:flex;align-items:center;gap:14px;padding:13px 22px;border-bottom:1px solid rgba(255,255,255,.04);animation:slideIn .4s ease;transition:background .15s;}
+.feed-item:hover{background:rgba(255,255,255,.02);}
+.feed-item:last-child{border-bottom:none;}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+.feed-avatar{width:38px;height:38px;border-radius:50%;background:rgba(201,168,76,.12);border:1.5px solid rgba(201,168,76,.3);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--accent);flex-shrink:0;font-family:'Playfair Display',serif;}
+.feed-info{flex:1;min-width:0;}
+.feed-name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.feed-dni{font-size:12px;color:var(--gray);margin-top:2px;}
+.feed-time{text-align:right;flex-shrink:0;}
+.time-big{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;color:var(--accent);}
+.time-label{font-size:11px;color:var(--gray);margin-top:1px;}
+.badge-late{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;background:rgba(231,76,60,.15);color:var(--red);border:1px solid rgba(231,76,60,.3);white-space:nowrap;}
+.badge-ontime{padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;background:rgba(46,204,113,.12);color:var(--green);border:1px solid rgba(46,204,113,.3);white-space:nowrap;}
+
+/* ── STATS SECTION ── */
+.section-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:20px;overflow:hidden;margin-bottom:24px;}
+.section-card-header{padding:18px 22px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.section-card-header h3{font-family:'Playfair Display',serif;font-size:17px;font-weight:700;}
+.section-card-body{padding:20px 22px;}
+
+/* Chart bars */
+.bar-chart{display:flex;align-items:flex-end;gap:10px;height:120px;margin-bottom:8px;}
+.bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.bar-bg{width:100%;background:rgba(255,255,255,.05);border-radius:6px 6px 0 0;position:relative;overflow:hidden;flex:1;display:flex;align-items:flex-end;}
+.bar-fill{width:100%;background:linear-gradient(180deg,var(--accent),rgba(201,168,76,.4));border-radius:6px 6px 0 0;transition:height .6s ease;min-height:3px;}
+.bar-fill.late{background:linear-gradient(180deg,var(--red),rgba(231,76,60,.4));}
+.bar-label{font-size:10px;color:var(--gray);text-align:center;white-space:nowrap;}
+.bar-val{font-size:11px;font-weight:700;color:var(--accent);}
+
+/* Teacher stats table */
+.teacher-stats-table{width:100%;border-collapse:collapse;}
+.teacher-stats-table thead th{padding:10px 14px;background:rgba(255,255,255,.05);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent);text-align:left;border-bottom:1px solid rgba(255,255,255,.07);}
+.teacher-stats-table tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s;}
+.teacher-stats-table tbody tr:hover{background:rgba(255,255,255,.03);}
+.teacher-stats-table tbody td{padding:11px 14px;font-size:13px;color:rgba(255,255,255,.85);}
+.teacher-stats-table tbody tr:last-child{border-bottom:none;}
+.pct-bar{height:6px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden;margin-top:4px;min-width:80px;}
+.pct-fill{height:100%;background:var(--green);border-radius:4px;transition:width .5s;}
+.pct-fill.med{background:var(--orange);}
+.pct-fill.low{background:var(--red);}
+
+/* Filter row */
+.filter-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+.filter-input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 14px;color:var(--white);font-size:13px;font-family:'DM Sans',sans-serif;min-width:200px;}
+.filter-input:focus{outline:none;border-color:var(--accent);}
+.filter-select{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 14px;color:var(--white);font-size:13px;font-family:'DM Sans',sans-serif;cursor:pointer;}
+.filter-select:focus{outline:none;border-color:var(--accent);}
+.filter-select option{background:var(--navy2);}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:500;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .25s;}
+.modal-overlay.active{opacity:1;pointer-events:all;}
+.modal{background:var(--navy2);border:1px solid rgba(201,168,76,.2);border-radius:20px;padding:36px;max-width:420px;width:90%;box-shadow:0 40px 80px rgba(0,0,0,.6);transform:scale(.95);transition:transform .25s;}
+.modal-overlay.active .modal{transform:scale(1);}
+.modal h2{font-family:'Playfair Display',serif;font-size:20px;margin-bottom:8px;}
+.modal p{color:var(--gray);font-size:13px;line-height:1.6;margin-bottom:20px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+.modal-field{margin-bottom:14px;}
+.modal-field label{display:block;font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;}
+.modal-field-wrap{position:relative;}
+.modal-field input{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px 44px 12px 14px;color:var(--white);font-size:15px;font-family:'DM Sans',sans-serif;transition:border-color .2s;}
+.modal-field input:focus{outline:none;border-color:var(--accent);}
+.modal-eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--gray);cursor:pointer;font-size:17px;}
+.pwd-strength{font-size:12px;min-height:18px;margin-top:6px;}
+.modal-error{color:var(--red);font-size:13px;min-height:18px;margin-top:4px;}
+#notiToast{position:fixed;bottom:24px;right:24px;background:var(--navy2);border:1px solid rgba(201,168,76,.3);border-radius:16px;padding:16px 20px;max-width:320px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.5);display:none;animation:toastIn .4s ease;z-index:9999;}
+@keyframes toastIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.toast-header{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.toast-icon{font-size:20px;}.toast-title{font-weight:700;font-size:14px;color:var(--accent);}
+.toast-body{font-size:13px;color:rgba(255,255,255,.8);line-height:1.5;}
+.toast-close{margin-left:auto;background:none;border:none;color:var(--gray);cursor:pointer;font-size:16px;}
+
+/* ── MAIN ── */
+main{padding:24px;max-width:1100px;margin:0 auto;}
+
+/* scrollbars */
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px;}
+
+@media(max-width:600px){
+  header{height:auto;padding:10px 14px;flex-wrap:wrap;gap:8px;}
+  main{padding:14px;}
+  .stats-row{grid-template-columns:1fr 1fr;}
+  .nav-tab{font-size:11px;padding:8px 4px;}
+  .lock-box{padding:36px 28px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ LOCK SCREEN ══ -->
+<div id="lockScreen">
+  <div class="lock-box">
+    <div class="lock-icon-area">👨‍💼</div>
+    <h1>Panel del Director</h1>
+    <p>Ingresa la contraseña para acceder al panel de asistencia en tiempo real</p>
+    <div class="lock-input-wrap">
+      <input type="password" id="dirPwdInput" placeholder="Contraseña" autocomplete="off">
+      <button class="eye-btn-lock" onclick="toggleDirPwd()">👁</button>
+    </div>
+    <button class="btn-unlock" onclick="unlockDirector()">Acceder al Panel</button>
+    <div class="lock-error" id="dirLockError"></div>
+  </div>
+</div>
+
+<!-- ══ MAIN APP ══ -->
+<div id="directorApp">
+
+<div id="notifBanner">
+  🔔 Activa las notificaciones para recibir alertas cuando un docente marque asistencia.
+  <button onclick="requestNotifPermission()">Activar</button>
+</div>
+
+<header>
+  <div class="header-left">
+    <div class="logo-circle">👨‍💼</div>
+    <div class="header-title">
+      <h1>Panel del Director</h1>
+      <p>Asistencia en tiempo real</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="live-time" id="liveTime">--:--:--</span>
+    <div class="conn-badge" id="connBadge">
+      <div class="conn-dot" id="connDot"></div>
+      <span id="connTxt">Conectando...</span>
+    </div>
+    <button class="btn btn-outline" onclick="showChangePwdModal()" style="font-size:12px;padding:6px 12px;">🔑 Cambiar clave</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── NAV TABS ── -->
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showTab('tabHoy')">📋 Hoy</button>
+    <button class="nav-tab" onclick="showTab('tab7dias')">📊 Últimos 7 días</button>
+    <button class="nav-tab" onclick="showTab('tabMes')">📅 Este mes</button>
+    <button class="nav-tab" onclick="showTab('tabDocente')">👤 Por docente</button>
+  </div>
+
+  <!-- ══════════════════════════════════ -->
+  <!-- TAB: HOY                          -->
+  <!-- ══════════════════════════════════ -->
+  <div id="tabHoy" class="tab-panel active">
+
+    <!-- toolbar -->
+    <div class="toolbar">
+      <button class="btn btn-gold" onclick="exportPDFHoy()">📄 Exportar PDF del día</button>
+    </div>
+
+    <!-- date tabs -->
+    <div class="date-tabs" id="dateTabs">
+      <span style="color:var(--gray);font-size:13px;">Cargando fechas...</span>
+    </div>
+
+    <!-- summary stats -->
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-num gold" id="dTotal">—</div><div class="stat-label">Total Docentes</div></div>
+      <div class="stat-card"><div class="stat-num green" id="dPresentes">—</div><div class="stat-label">Puntuales</div></div>
+      <div class="stat-card"><div class="stat-num red" id="dTardes">—</div><div class="stat-label">Tardanzas</div></div>
+      <div class="stat-card"><div class="stat-num orange" id="dAusentes">—</div><div class="stat-label">Ausentes</div></div>
+      <div class="stat-card"><div class="stat-num gold" id="dPct" style="font-size:26px;">—</div><div class="stat-label">% Asistencia</div></div>
+    </div>
+
+    <!-- status bar -->
+    <div class="system-status-bar">
+      <span>Sistema:</span>
+      <strong id="sysStatusTxt" class="sys-open">⏳ Cargando...</strong>
+      <span style="margin-left:auto;color:var(--gray);font-size:12px;">Último: <span id="lastRegTxt">—</span></span>
+    </div>
+
+    <!-- feed -->
+    <div class="feed-section">
+      <div class="feed-header">
+        <h3>📋 Registros del Día</h3>
+        <span id="feedCount" style="font-size:12px;color:var(--gray);">0 registros</span>
+      </div>
+      <div id="feedList">
+        <div class="feed-empty"><div class="ei">⏳</div><p>Conectando a Firebase...</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════ -->
+  <!-- TAB: 7 DÍAS                       -->
+  <!-- ══════════════════════════════════ -->
+  <div id="tab7dias" class="tab-panel">
+    <div class="toolbar">
+      <button class="btn btn-gold" onclick="exportPDF7dias()">📄 Exportar PDF</button>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>📊 Asistencia — Últimos 7 días</h3>
+        <span id="s7Subtitulo" style="font-size:12px;color:var(--gray);"></span>
+      </div>
+      <div class="section-card-body">
+        <div class="stats-row" style="margin-bottom:24px;">
+          <div class="stat-card"><div class="stat-num green" id="s7PromPct" style="font-size:26px;">—</div><div class="stat-label">Promedio asistencia</div></div>
+          <div class="stat-card"><div class="stat-num gold" id="s7TotalPres">—</div><div class="stat-label">Total presencias</div></div>
+          <div class="stat-card"><div class="stat-num red" id="s7TotalTarde">—</div><div class="stat-label">Total tardanzas</div></div>
+          <div class="stat-card"><div class="stat-num orange" id="s7TotalAus">—</div><div class="stat-label">Total ausencias</div></div>
+        </div>
+        <!-- Bar chart -->
+        <div style="font-size:12px;color:var(--gray);margin-bottom:10px;text-transform:uppercase;letter-spacing:.8px;">Presencias por día</div>
+        <div class="bar-chart" id="chart7dias"></div>
+        <div id="chart7labels" style="display:flex;gap:10px;margin-top:2px;"></div>
+        <!-- Table -->
+        <div style="font-size:12px;color:var(--gray);margin:20px 0 10px;text-transform:uppercase;letter-spacing:.8px;">Detalle por día</div>
+        <div style="overflow-x:auto;">
+          <table class="teacher-stats-table" id="table7dias">
+            <thead><tr><th>Fecha</th><th>Puntuales</th><th>Tardanzas</th><th>Ausentes</th><th>% Asistencia</th></tr></thead>
+            <tbody id="tbody7dias"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════ -->
+  <!-- TAB: MES                          -->
+  <!-- ══════════════════════════════════ -->
+  <div id="tabMes" class="tab-panel">
+    <div class="toolbar">
+      <button class="btn btn-gold" onclick="exportPDFMes()">📄 Exportar PDF</button>
+      <select id="mesSelector" class="filter-select" onchange="renderMes()">
+      </select>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>📅 Resumen del Mes</h3>
+        <span id="mesDiasLabel" style="font-size:12px;color:var(--gray);"></span>
+      </div>
+      <div class="section-card-body">
+        <div class="stats-row" style="margin-bottom:24px;">
+          <div class="stat-card"><div class="stat-num green" id="mPromPct" style="font-size:26px;">—</div><div class="stat-label">Promedio asistencia</div></div>
+          <div class="stat-card"><div class="stat-num gold" id="mTotalPres">—</div><div class="stat-label">Total presencias</div></div>
+          <div class="stat-card"><div class="stat-num red" id="mTotalTarde">—</div><div class="stat-label">Total tardanzas</div></div>
+          <div class="stat-card"><div class="stat-num orange" id="mTotalAus">—</div><div class="stat-label">Total ausencias</div></div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="teacher-stats-table" id="tableMes">
+            <thead><tr><th>Fecha</th><th>Puntuales</th><th>Tardanzas</th><th>Ausentes</th><th>% Asistencia</th></tr></thead>
+            <tbody id="tbodyMes"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════ -->
+  <!-- TAB: POR DOCENTE                  -->
+  <!-- ══════════════════════════════════ -->
+  <div id="tabDocente" class="tab-panel">
+    <div class="toolbar">
+      <button class="btn btn-gold" onclick="exportPDFDocentes()">📄 Exportar PDF</button>
+      <select id="mesDocenteSelector" class="filter-select" onchange="renderDocenteStats()">
+      </select>
+    </div>
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>👤 Estadísticas por Docente</h3>
+        <span id="docentesMesLabel" style="font-size:12px;color:var(--gray);"></span>
+      </div>
+      <div class="section-card-body">
+        <div class="filter-row">
+          <input class="filter-input" type="text" id="docenteSearch" placeholder="🔍 Buscar docente..." oninput="renderDocenteStats()">
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="teacher-stats-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Docente</th><th>DNI</th>
+                <th>Puntual</th><th>Tarde</th><th>Ausente</th>
+                <th>Días reg.</th><th>% Asistencia</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyDocentes"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+<!-- MODAL CAMBIAR CONTRASEÑA -->
+<div class="modal-overlay" id="changePwdModal">
+  <div class="modal">
+    <h2>🔑 Cambiar Contraseña</h2>
+    <p>La nueva contraseña se guardará en Firebase y se aplicará inmediatamente en cualquier dispositivo.</p>
+
+    <div class="modal-field">
+      <label>Contraseña actual</label>
+      <div class="modal-field-wrap">
+        <input type="password" id="cpActual" placeholder="Ingresa la contraseña actual" autocomplete="off">
+        <button class="modal-eye" onclick="toggleModalField('cpActual')">👁</button>
+      </div>
+    </div>
+
+    <div class="modal-field">
+      <label>Nueva contraseña</label>
+      <div class="modal-field-wrap">
+        <input type="password" id="cpNueva1" placeholder="Mínimo 6 caracteres" autocomplete="off" oninput="checkPwdStrength(this.value)">
+        <button class="modal-eye" onclick="toggleModalField('cpNueva1')">👁</button>
+      </div>
+      <div class="pwd-strength" id="pwdStrength"></div>
+    </div>
+
+    <div class="modal-field">
+      <label>Repetir nueva contraseña</label>
+      <div class="modal-field-wrap">
+        <input type="password" id="cpNueva2" placeholder="Repite la nueva contraseña" autocomplete="off">
+        <button class="modal-eye" onclick="toggleModalField('cpNueva2')">👁</button>
+      </div>
+    </div>
+
+    <div class="modal-error" id="cpError"></div>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeChangePwdModal()">Cancelar</button>
+      <button class="btn btn-gold" onclick="confirmChangePwd()">💾 Guardar contraseña</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /directorApp -->
+
+<!-- TOAST -->
+<div id="notiToast">
+  <div class="toast-header">
+    <span class="toast-icon">🔔</span>
+    <span class="toast-title">Nuevo registro</span>
+    <button class="toast-close" onclick="closeToast()">✕</button>
+  </div>
+  <div class="toast-body" id="toastBody">—</div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════
+const DIR_PASSWORD_DEFAULT = '1790252JNA';
+const FB_CONFIG = {
+  apiKey: "AIzaSyCkfYJtTZMvaYl6QW6I80vPAP6skHK4TZo",
+  authDomain: "john-andrews-4c50b.firebaseapp.com",
+  databaseURL: "https://john-andrews-4c50b-default-rtdb.firebaseio.com",
+  projectId: "john-andrews-4c50b",
+  storageBucket: "john-andrews-4c50b.firebasestorage.app",
+  messagingSenderId: "214314902933",
+  appId: "1:214314902933:web:9a4d8cc2ede583915ec29c"
+};
+const VAPID_KEY = "BMAK2r73-RVzNc9GcGwLYx0Ph6iBYHNC1k508Ttb-LKb0OC5604zqOH6sy62AOSSoaYQSr01Enp9rDzoFykrH5U";
+
+// Hora límite puntualidad: 6:51 AM → a partir de 6:51 es TARDE
+const HORA_LIMITE_H = 6;
+const HORA_LIMITE_M = 51;
+
+let fbDb;
+let DIR_PASSWORD = DIR_PASSWORD_DEFAULT; // se actualiza desde Firebase
+let pwdLoaded = false; // indica si ya cargamos la pwd de Firebase
+let knownKeys = new Set();
+let firstLoad = true;
+let availableDates = [];
+let allResumen = {}; // { isoDate: {total, presentes, tardes, ausentes, ...} }
+let allAsistencia = {}; // { isoDate: { key: {dni, nombre, hora, ts} } }
+
+// ══════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════
+function getTodayISO() { return new Date().toISOString().split('T')[0]; }
+
+function formatDateLabel(d) {
+  if(d === getTodayISO()) return 'Hoy';
+  const dt = new Date(d + 'T12:00:00');
+  return dt.toLocaleDateString('es-PE',{weekday:'short',day:'2-digit',month:'short'});
+}
+
+function formatDateFull(d) {
+  const dt = new Date(d + 'T12:00:00');
+  return dt.toLocaleDateString('es-PE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+}
+
+function formatDateShort(d) {
+  const dt = new Date(d + 'T12:00:00');
+  return dt.toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit'});
+}
+
+// Returns true if the time string is LATE (after 6:51 AM)
+function isLate(timeStr) {
+  try {
+    const m = timeStr.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(a\.?\s*m\.?|p\.?\s*m\.?)?/i);
+    if(!m) return false;
+    let h = parseInt(m[1]);
+    const min = parseInt(m[2]);
+    const ap = m[3] ? m[3].replace(/[\s.]/g,'').toLowerCase() : '';
+    if(ap === 'pm' && h !== 12) h += 12;
+    if(ap === 'am' && h === 12) h = 0;
+    const totalMin = h * 60 + min;
+    const limitMin = HORA_LIMITE_H * 60 + HORA_LIMITE_M;
+    return totalMin > limitMin;
+  } catch(e){ return false; }
+}
+
+function getInitials(name) {
+  const p = name.trim().split(/\s+/);
+  return p.length >= 2 ? (p[0][0]+p[1][0]).toUpperCase() : name[0].toUpperCase();
+}
+
+function getMonthKey(isoDate) { return isoDate.slice(0,7); } // "2026-03"
+
+function getMonthLabel(mk) {
+  const [y,m] = mk.split('-');
+  const dt = new Date(parseInt(y), parseInt(m)-1, 1);
+  return dt.toLocaleDateString('es-PE',{month:'long',year:'numeric'});
+}
+
+// ══════════════════════════════════════
+// LOCK
+// ══════════════════════════════════════
+function toggleDirPwd() {
+  const i = document.getElementById('dirPwdInput');
+  i.type = i.type === 'password' ? 'text' : 'password';
+}
+
+function unlockDirector() {
+  const val = document.getElementById('dirPwdInput').value;
+  const err = document.getElementById('dirLockError');
+
+  // If password not loaded yet from Firebase, try loading first
+  if(!pwdLoaded) {
+    err.textContent = '⏳ Verificando contraseña...';
+    loadPasswordFromFirebase().then(() => {
+      doUnlock(val);
+    }).catch(() => {
+      // Firebase unreachable, use default
+      doUnlock(val);
+    });
+  } else {
+    doUnlock(val);
+  }
+}
+
+function doUnlock(val) {
+  const err = document.getElementById('dirLockError');
+  if(val === DIR_PASSWORD) {
+    document.getElementById('lockScreen').style.display = 'none';
+    document.getElementById('directorApp').style.display = 'block';
+    startClock();
+    checkNotifPermission();
+    initFirebase();
+  } else {
+    err.textContent = '❌ Contraseña incorrecta. Intenta nuevamente.';
+    setTimeout(() => err.textContent = '', 3000);
+    document.getElementById('dirPwdInput').value = '';
+    document.getElementById('dirPwdInput').focus();
+  }
+}
+
+// Load password from Firebase BEFORE unlocking (uses REST API, no SDK needed yet)
+function loadPasswordFromFirebase() {
+  return fetch(`https://john-andrews-4c50b-default-rtdb.firebaseio.com/director/password.json`)
+    .then(r => r.json())
+    .then(data => {
+      if(data && typeof data === 'string' && data.length >= 6) {
+        DIR_PASSWORD = data;
+      }
+      pwdLoaded = true;
+    })
+    .catch(e => {
+      console.warn('No se pudo cargar contraseña desde Firebase:', e);
+      pwdLoaded = true; // use default
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Pre-load password silently so unlock is instant
+  loadPasswordFromFirebase();
+  document.getElementById('dirPwdInput').addEventListener('keydown', e => {
+    if(e.key === 'Enter') unlockDirector();
+  });
+});
+
+// ══════════════════════════════════════
+// CLOCK
+// ══════════════════════════════════════
+function startClock() {
+  const t = () => document.getElementById('liveTime').textContent = new Date().toLocaleTimeString('es-PE');
+  t(); setInterval(t,1000);
+}
+
+// ══════════════════════════════════════
+// NAV TABS
+// ══════════════════════════════════════
+function showTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+  if(id === 'tab7dias') render7dias();
+  if(id === 'tabMes') { buildMesSelector(); renderMes(); }
+  if(id === 'tabDocente') { buildMesDocenteSelector(); renderDocenteStats(); }
+}
+
+// ══════════════════════════════════════
+// CONNECTION
+// ══════════════════════════════════════
+function setConn(state) {
+  const b = document.getElementById('connBadge');
+  const t = document.getElementById('connTxt');
+  b.className = 'conn-badge ' + state;
+  t.textContent = state === 'live' ? '🔴 EN VIVO' : (state === 'offline' ? 'Sin conexión' : 'Conectando...');
+}
+
+// ══════════════════════════════════════
+// TOAST & NOTIFICATIONS
+// ══════════════════════════════════════
+let toastTimer;
+function showNotiToast(nombre, hora, tarde) {
+  clearTimeout(toastTimer);
+  document.getElementById('toastBody').innerHTML =
+    `<strong>${nombre}</strong> marcó asistencia a las <strong>${hora}</strong> ${tarde ? '🔴 Tardanza' : '✅ Puntual'}`;
+  document.getElementById('notiToast').style.display = 'block';
+  toastTimer = setTimeout(closeToast, 8000);
+}
+function closeToast() { document.getElementById('notiToast').style.display = 'none'; }
+
+// Registra el Service Worker para notificaciones en segundo plano
+async function registerServiceWorker() {
+  if(!('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    console.log('[FCM] Service Worker registrado:', reg.scope);
+    return reg;
+  } catch(e) {
+    console.warn('[FCM] Error registrando SW:', e);
+  }
+}
+
+// Solicita permiso Y activa FCM para notificaciones en segundo plano
+async function requestNotifPermission() {
+  if(!('Notification' in window)) { alert('Tu navegador no soporta notificaciones.'); return; }
+  const perm = await Notification.requestPermission();
+  document.getElementById('notifBanner').style.display = 'none';
+  if(perm !== 'granted') return;
+
+  try {
+    // Registrar Service Worker primero
+    await registerServiceWorker();
+
+    // Obtener token FCM para notificaciones en segundo plano
+    if(window._fbMessaging) {
+      const token = await window._fbMessaging.getToken({ vapidKey: VAPID_KEY });
+      console.log('[FCM] Token obtenido:', token);
+      // Guardar token en Firebase para uso futuro
+      if(fbDb) fbDb.ref('director/fcmToken').set({ token, ts: Date.now() });
+    }
+
+    new Notification('✅ Notificaciones activadas', {
+      body: 'Recibirás alertas aunque el panel esté cerrado.',
+      tag: 'setup'
+    });
+  } catch(e) {
+    console.warn('[FCM] Error obteniendo token:', e);
+    // Igual funciona con notificaciones básicas del navegador
+    new Notification('✅ Notificaciones activadas', {
+      body: 'Recibirás alertas mientras el panel esté abierto.'
+    });
+  }
+}
+
+function sendBrowserNotif(nombre, hora, tarde) {
+  if(Notification.permission !== 'granted') return;
+  new Notification(`${tarde ? '🔴 Tarde' : '✅ Puntual'} — ${nombre}`, {
+    body: `Registró asistencia a las ${hora}`,
+    tag: nombre,
+    icon: 'https://cdn-icons-png.flaticon.com/512/1554/1554401.png'
+  });
+}
+
+function checkNotifPermission() {
+  if('Notification' in window && Notification.permission === 'default')
+    document.getElementById('notifBanner').style.display = 'flex';
+}
+
+// ══════════════════════════════════════
+// RENDER FEED (TAB HOY)
+// ══════════════════════════════════════
+function renderFeed(records) {
+  const list = document.getElementById('feedList');
+  const cnt  = document.getElementById('feedCount');
+  if(!records || Object.keys(records).length === 0) {
+    list.innerHTML = `<div class="feed-empty"><div class="ei">📂</div><p>Sin registros para este día aún</p></div>`;
+    cnt.textContent = '0 registros'; return;
+  }
+  const arr = Object.values(records).sort((a,b) => (a.ts||0) - (b.ts||0));
+  cnt.textContent = `${arr.length} registro${arr.length !== 1 ? 's' : ''}`;
+  list.innerHTML = arr.map(r => {
+    const tarde = isLate(r.hora);
+    return `<div class="feed-item">
+      <div class="feed-avatar">${getInitials(r.nombre)}</div>
+      <div class="feed-info">
+        <div class="feed-name">${r.nombre}</div>
+        <div class="feed-dni">DNI: ${r.dni}</div>
+      </div>
+      <span class="${tarde ? 'badge-late' : 'badge-ontime'}">${tarde ? '🔴 Tarde' : '✅ Puntual'}</span>
+      <div class="feed-time">
+        <div class="time-big">${r.hora}</div>
+        <div class="time-label">hora ingreso</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+// RENDER STATS (TAB HOY)
+// ══════════════════════════════════════
+function renderStats(res) {
+  if(!res) return;
+  const presentes = res.presentes ?? 0;
+  const tardes    = res.tardes    ?? 0;
+  const total     = res.total     ?? 0;
+  const ausentes  = Math.max(0, total - presentes);
+  document.getElementById('dTotal').textContent    = total;
+  document.getElementById('dPresentes').textContent = presentes - tardes < 0 ? 0 : presentes - tardes;
+  document.getElementById('dTardes').textContent   = tardes;
+  document.getElementById('dAusentes').textContent  = ausentes;
+  const pct = total > 0 ? Math.round(presentes/total*100) : 0;
+  document.getElementById('dPct').textContent = total > 0 ? pct+'%' : '—';
+  const sysEl = document.getElementById('sysStatusTxt');
+  if(res.cerrado) { sysEl.textContent='🔒 Sistema Cerrado'; sysEl.className='sys-closed'; }
+  else            { sysEl.textContent='🟢 Sistema Abierto'; sysEl.className='sys-open'; }
+  if(res.ultimoRegistro && res.ultimaHora)
+    document.getElementById('lastRegTxt').textContent = `${res.ultimoRegistro} — ${res.ultimaHora}`;
+}
+
+// ══════════════════════════════════════
+// DATE TABS
+// ══════════════════════════════════════
+function renderDateTabs() {
+  const c = document.getElementById('dateTabs');
+  if(!availableDates.length) { c.innerHTML='<span style="color:var(--gray);font-size:13px;">Sin datos aún</span>'; return; }
+  c.innerHTML = [...availableDates].sort((a,b)=>b.localeCompare(a)).map(d =>
+    `<div class="date-tab ${d===selectedDate?'active':''}" onclick="selectDate('${d}')">${formatDateLabel(d)}</div>`
+  ).join('');
+}
+
+function selectDate(d) {
+  selectedDate = d; firstLoad = true; knownKeys = new Set();
+  renderDateTabs(); loadDayData(d);
+}
+
+// ══════════════════════════════════════
+// LOAD DAY DATA
+// ══════════════════════════════════════
+function loadDayData(isoDate) {
+  document.getElementById('feedList').innerHTML = `<div class="feed-empty"><div class="ei">⏳</div><p>Cargando...</p></div>`;
+
+  fbDb.ref(`asistencia/${isoDate}`).on('value', snap => {
+    const records = snap.val() || {};
+    allAsistencia[isoDate] = records;
+    renderFeed(Object.keys(records).length ? records : null);
+
+    if(isoDate === getTodayISO()) {
+      if(firstLoad) {
+        Object.keys(records).forEach(k => knownKeys.add(k));
+        firstLoad = false;
+      } else {
+        Object.entries(records).forEach(([k,r]) => {
+          if(!knownKeys.has(k)) {
+            knownKeys.add(k);
+            const tarde = isLate(r.hora);
+            showNotiToast(r.nombre, r.hora, tarde);
+            sendBrowserNotif(r.nombre, r.hora, tarde);
+          }
+        });
+      }
+    }
+  });
+
+  fbDb.ref(`resumen/${isoDate}`).on('value', snap => {
+    if(snap.val()) {
+      allResumen[isoDate] = snap.val();
+      if(isoDate === selectedDate) renderStats(snap.val());
+    }
+  });
+}
+
+// ══════════════════════════════════════
+// COMPUTE DAY STATS FROM ASISTENCIA
+// ══════════════════════════════════════
+function computeDayStats(isoDate) {
+  const records = allAsistencia[isoDate] || {};
+  const res     = allResumen[isoDate]    || {};
+  const total   = res.total || 0;
+  const arr     = Object.values(records);
+  const puntuales = arr.filter(r => !isLate(r.hora)).length;
+  const tardes    = arr.filter(r =>  isLate(r.hora)).length;
+  const presentes = arr.length;
+  const ausentes  = Math.max(0, total - presentes);
+  const pct       = total > 0 ? Math.round(presentes/total*100) : 0;
+  return { total, puntuales, tardes, presentes, ausentes, pct };
+}
+
+// ══════════════════════════════════════
+// TAB: 7 DÍAS
+// ══════════════════════════════════════
+function render7dias() {
+  const today = getTodayISO();
+  const days = [];
+  for(let i=6; i>=0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    days.push(d.toISOString().split('T')[0]);
+  }
+
+  let totalPres=0, totalTardes=0, totalAus=0, diasConData=0;
+  const rows = days.map(d => {
+    const s = computeDayStats(d);
+    if(s.presentes > 0 || availableDates.includes(d)) {
+      totalPres   += s.presentes;
+      totalTardes += s.tardes;
+      totalAus    += s.ausentes;
+      if(s.total > 0) diasConData++;
+    }
+    return { d, s };
+  });
+
+  const promPct = diasConData > 0
+    ? Math.round(rows.filter(r=>r.s.total>0).reduce((a,r)=>a+r.s.pct,0) / diasConData)
+    : 0;
+
+  document.getElementById('s7PromPct').textContent   = diasConData > 0 ? promPct+'%' : '—';
+  document.getElementById('s7TotalPres').textContent  = totalPres;
+  document.getElementById('s7TotalTarde').textContent = totalTardes;
+  document.getElementById('s7TotalAus').textContent   = totalAus;
+  document.getElementById('s7Subtitulo').textContent  = `${days[0]} al ${days[6]}`;
+
+  // Bar chart
+  const maxP = Math.max(...rows.map(r=>r.s.presentes), 1);
+  document.getElementById('chart7dias').innerHTML = rows.map(({d,s}) => {
+    const h = Math.round((s.presentes/maxP)*100);
+    return `<div class="bar-wrap" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;">
+      <div style="font-size:10px;font-weight:700;color:var(--accent);">${s.presentes||''}</div>
+      <div style="width:100%;flex:1;background:rgba(255,255,255,.05);border-radius:6px 6px 0 0;display:flex;align-items:flex-end;">
+        <div style="width:100%;height:${h}%;background:linear-gradient(180deg,var(--accent),rgba(201,168,76,.4));border-radius:6px 6px 0 0;min-height:${s.presentes?3:0}px;transition:height .6s;"></div>
+      </div>
+      <div style="font-size:10px;color:var(--gray);text-align:center;">${formatDateShort(d)}</div>
+    </div>`;
+  }).join('');
+
+  // Table
+  document.getElementById('tbody7dias').innerHTML = rows.map(({d,s}) => `
+    <tr>
+      <td>${formatDateFull(d)}</td>
+      <td style="color:var(--green);font-weight:600;">${s.puntuales}</td>
+      <td style="color:var(--red);font-weight:600;">${s.tardes}</td>
+      <td style="color:var(--orange);font-weight:600;">${s.ausentes}</td>
+      <td>
+        <div style="font-weight:700;color:${s.pct>=80?'var(--green)':s.pct>=50?'var(--orange)':'var(--red)'};">${s.total>0?s.pct+'%':'—'}</div>
+        ${s.total>0?'<div class="pct-bar"><div class="pct-fill" style="width:'+s.pct+'%;background:'+(s.pct>=80?'var(--green)':s.pct>=50?'var(--orange)':'var(--red)')+';"></div></div>':''}
+      </td>
+    </tr>`).join('');
+}
+
+// ══════════════════════════════════════
+// TAB: MES
+// ══════════════════════════════════════
+function buildMesSelector() {
+  const sel = document.getElementById('mesSelector');
+  const months = [...new Set(availableDates.map(getMonthKey))].sort((a,b)=>b.localeCompare(a));
+  const curMonth = getMonthKey(getTodayISO());
+  if(!months.includes(curMonth)) months.unshift(curMonth);
+  sel.innerHTML = months.map(m => `<option value="${m}" ${m===curMonth?'selected':''}>${getMonthLabel(m)}</option>`).join('');
+}
+
+function renderMes() {
+  const mk = document.getElementById('mesSelector').value || getMonthKey(getTodayISO());
+  const days = availableDates.filter(d => d.startsWith(mk)).sort();
+  document.getElementById('mesDiasLabel').textContent = `${days.length} días registrados`;
+
+  let totalPres=0, totalTardes=0, totalAus=0, sumPct=0, diasConData=0;
+  const rows = days.map(d => {
+    const s = computeDayStats(d);
+    totalPres   += s.presentes;
+    totalTardes += s.tardes;
+    totalAus    += s.ausentes;
+    if(s.total>0){ sumPct+=s.pct; diasConData++; }
+    return { d, s };
+  });
+
+  const promPct = diasConData>0 ? Math.round(sumPct/diasConData) : 0;
+  document.getElementById('mPromPct').textContent    = diasConData>0 ? promPct+'%' : '—';
+  document.getElementById('mTotalPres').textContent   = totalPres;
+  document.getElementById('mTotalTarde').textContent  = totalTardes;
+  document.getElementById('mTotalAus').textContent    = totalAus;
+
+  document.getElementById('tbodyMes').innerHTML = rows.length ? rows.map(({d,s}) => `
+    <tr>
+      <td>${formatDateFull(d)}</td>
+      <td style="color:var(--green);font-weight:600;">${s.puntuales}</td>
+      <td style="color:var(--red);font-weight:600;">${s.tardes}</td>
+      <td style="color:var(--orange);font-weight:600;">${s.ausentes}</td>
+      <td>
+        <div style="font-weight:700;color:${s.pct>=80?'var(--green)':s.pct>=50?'var(--orange)':'var(--red)'};">${s.total>0?s.pct+'%':'—'}</div>
+        ${s.total>0?`<div class="pct-bar"><div class="pct-fill" style="width:${s.pct}%;background:${s.pct>=80?'var(--green)':s.pct>=50?'var(--orange)':'var(--red)'}"></div></div>`:''}
+      </td>
+    </tr>`).join('') :
+    '<tr><td colspan="5" style="text-align:center;color:var(--gray);padding:24px;">Sin datos para este mes</td></tr>';
+}
+
+// ══════════════════════════════════════
+// TAB: POR DOCENTE
+// ══════════════════════════════════════
+function buildMesDocenteSelector() {
+  const sel = document.getElementById('mesDocenteSelector');
+  const months = [...new Set(availableDates.map(getMonthKey))].sort((a,b)=>b.localeCompare(a));
+  const curMonth = getMonthKey(getTodayISO());
+  if(!months.includes(curMonth)) months.unshift(curMonth);
+  sel.innerHTML = months.map(m => `<option value="${m}" ${m===curMonth?'selected':''}>${getMonthLabel(m)}</option>`).join('');
+}
+
+function renderDocenteStats() {
+  const mk = document.getElementById('mesDocenteSelector').value || getMonthKey(getTodayISO());
+  const q  = document.getElementById('docenteSearch').value.toLowerCase().trim();
+  const days = availableDates.filter(d => d.startsWith(mk));
+
+  document.getElementById('docentesMesLabel').textContent = `${getMonthLabel(mk)} · ${days.length} días`;
+
+  // Build per-teacher stats
+  const teacherMap = {}; // { dni: { nombre, dni, puntuales, tardes, presentes, totalDays } }
+
+  days.forEach(d => {
+    const records = allAsistencia[d] || {};
+    Object.values(records).forEach(r => {
+      if(!teacherMap[r.dni]) {
+        teacherMap[r.dni] = { nombre: r.nombre, dni: r.dni, puntuales:0, tardes:0, presentes:0, dias:0 };
+      }
+      const tarde = isLate(r.hora);
+      teacherMap[r.dni].presentes++;
+      teacherMap[r.dni].dias++;
+      if(tarde) teacherMap[r.dni].tardes++;
+      else      teacherMap[r.dni].puntuales++;
+    });
+  });
+
+  let arr = Object.values(teacherMap);
+  if(q) arr = arr.filter(t => t.nombre.toLowerCase().includes(q) || t.dni.includes(q));
+  arr.sort((a,b) => b.presentes - a.presentes);
+
+  const totalDays = days.length || 1;
+
+  document.getElementById('tbodyDocentes').innerHTML = arr.length ? arr.map((t,i) => {
+    const ausentes = Math.max(0, totalDays - t.presentes);
+    const pct = Math.round(t.presentes/totalDays*100);
+    return `<tr>
+      <td style="color:var(--accent);font-weight:700;">${i+1}</td>
+      <td style="font-weight:600;">${t.nombre}</td>
+      <td style="color:var(--gray);">${t.dni}</td>
+      <td style="color:var(--green);font-weight:600;">${t.puntuales}</td>
+      <td style="color:var(--red);font-weight:600;">${t.tardes}</td>
+      <td style="color:var(--orange);font-weight:600;">${ausentes}</td>
+      <td style="color:var(--gray);">${t.presentes}/${totalDays}</td>
+      <td>
+        <div style="font-weight:700;color:${pct>=80?'var(--green)':pct>=50?'var(--orange)':'var(--red)'};">${pct}%</div>
+        <div class="pct-bar"><div class="pct-fill" style="width:${pct}%;background:${pct>=80?'var(--green)':pct>=50?'var(--orange)':'var(--red)'}"></div></div>
+      </td>
+    </tr>`;
+  }).join('') :
+  '<tr><td colspan="8" style="text-align:center;color:var(--gray);padding:24px;">Sin datos o ningún resultado</td></tr>';
+}
+
+// ══════════════════════════════════════
+// PDF HELPERS
+// ══════════════════════════════════════
+function pdfHeader(doc, pw, title, subtitle) {
+  const margin = 16;
+  doc.setFillColor(10,22,40);
+  doc.rect(0,0,pw,38,'F');
+  doc.setFillColor(201,168,76);
+  doc.rect(0,38,pw,1.2,'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(15);
+  doc.setTextColor(255,255,255);
+  doc.text(title, pw/2, 16, {align:'center'});
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9);
+  doc.setTextColor(201,168,76);
+  doc.text(subtitle, pw/2, 24, {align:'center'});
+  doc.setFontSize(8);
+  doc.setTextColor(180,180,180);
+  doc.text(`Generado: ${new Date().toLocaleString('es-PE')}`, pw-margin, 14, {align:'right'});
+  return 46;
+}
+
+function pdfFooter(doc, pw, ph, margin, pageNum, totalPages) {
+  const fp = ph-10;
+  doc.setFillColor(10,22,40);
+  doc.rect(0,fp-6,pw,16,'F');
+  doc.setFillColor(201,168,76);
+  doc.rect(0,fp-6,pw,0.8,'F');
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(7);
+  doc.setTextColor(140,150,170);
+  doc.text('Panel del Director — Asistencia Docente', margin, fp);
+  doc.text(`Pág. ${pageNum} / ${totalPages}`, pw/2, fp, {align:'center'});
+  doc.text('Puntual: hasta 6:50 AM · Tarde: desde 6:51 AM', pw-margin, fp, {align:'right'});
+}
+
+// ── PDF: DÍA ──
+function exportPDFHoy() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const pw=210, ph=297, margin=16;
+  const records = allAsistencia[selectedDate] || {};
+  const res = allResumen[selectedDate] || {};
+
+  let y = pdfHeader(doc, pw, 'REGISTRO DE ASISTENCIA DOCENTE', formatDateFull(selectedDate).toUpperCase());
+
+  // Summary box
+  const arr = Object.values(records).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  const total    = res.total || 0;
+  const presentes = arr.length;
+  const tardes   = arr.filter(r=>isLate(r.hora)).length;
+  const puntuales = presentes - tardes;
+  const ausentes  = Math.max(0, total - presentes);
+  const pct = total>0?Math.round(presentes/total*100):0;
+
+  doc.setFillColor(17,34,64);
+  doc.roundedRect(margin,y,pw-margin*2,22,3,3,'F');
+  doc.setDrawColor(201,168,76); doc.setLineWidth(0.3);
+  doc.roundedRect(margin,y,pw-margin*2,22,3,3,'S');
+  const cols4 = (pw-margin*2)/4;
+  [[total,[201,168,76],'TOTAL'],[puntuales,[46,204,113],'PUNTUALES'],[tardes,[231,76,60],'TARDANZAS'],[ausentes,[243,156,18],'AUSENTES']].forEach(([v,c,l],i)=>{
+    const x = margin+cols4*i+cols4/2;
+    doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(...c);
+    doc.text(String(v), x, y+12, {align:'center'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(140,150,170);
+    doc.text(l, x, y+18, {align:'center'});
+    if(i<3){doc.setDrawColor(40,60,90);doc.setLineWidth(0.3);doc.line(margin+cols4*(i+1),y+3,margin+cols4*(i+1),y+19);}
+  });
+  y += 28;
+
+  // Table
+  doc.autoTable({
+    startY: y,
+    head: [['#','DNI','NOMBRE DEL DOCENTE','HORA','ESTADO']],
+    body: arr.length
+      ? arr.map((r,i)=>{
+          const tarde=isLate(r.hora);
+          return [String(i+1),r.dni,r.nombre,r.hora,tarde?'TARDE':'PUNTUAL'];
+        })
+      : [['—','—','Sin registros para este día','—','—']],
+    margin:{left:margin,right:margin},
+    headStyles:{fillColor:[10,22,40],textColor:[201,168,76],fontStyle:'bold',fontSize:8,cellPadding:4,lineColor:[201,168,76],lineWidth:{bottom:0.4}},
+    bodyStyles:{fontSize:8,cellPadding:3.5,textColor:[40,40,55],lineColor:[220,225,235],lineWidth:0.2},
+    alternateRowStyles:{fillColor:[248,248,252]},
+    columnStyles:{0:{halign:'center',cellWidth:10},1:{cellWidth:26,fontStyle:'bold'},2:{cellWidth:'auto'},3:{halign:'center',cellWidth:26},4:{halign:'center',cellWidth:22}},
+    didParseCell(data){
+      if(data.column.index===4&&data.section==='body'){
+        data.cell.styles.textColor = data.cell.raw==='PUNTUAL'?[27,163,87]:[200,50,50];
+        data.cell.styles.fontStyle='bold';
+      }
+    },
+    didDrawPage(data){
+      const total2=doc.internal.getNumberOfPages();
+      pdfFooter(doc,pw,ph,margin,data.pageNumber,total2);
+    }
+  });
+
+  doc.save(`Asistencia_${selectedDate}.pdf`);
+}
+
+// ── PDF: 7 DÍAS ──
+function exportPDF7dias() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const pw=210, ph=297, margin=16;
+  const days=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d.toISOString().split('T')[0]);}
+
+  let y = pdfHeader(doc,pw,'REPORTE — ÚLTIMOS 7 DÍAS',`${days[0]} al ${days[6]}`);
+
+  const rows = days.map(d=>({d, s:computeDayStats(d)}));
+  doc.autoTable({
+    startY:y,
+    head:[['FECHA','PUNTUALES','TARDANZAS','AUSENTES','% ASISTENCIA']],
+    body:rows.map(({d,s})=>[formatDateFull(d),String(s.puntuales),String(s.tardes),String(s.ausentes),s.total>0?s.pct+'%':'—']),
+    margin:{left:margin,right:margin},
+    headStyles:{fillColor:[10,22,40],textColor:[201,168,76],fontStyle:'bold',fontSize:8,cellPadding:4},
+    bodyStyles:{fontSize:8,cellPadding:4,textColor:[40,40,55],lineColor:[220,225,235],lineWidth:0.2},
+    alternateRowStyles:{fillColor:[248,248,252]},
+    didDrawPage(data){pdfFooter(doc,pw,ph,margin,data.pageNumber,doc.internal.getNumberOfPages());}
+  });
+  doc.save(`Reporte_7dias_${getTodayISO()}.pdf`);
+}
+
+// ── PDF: MES ──
+function exportPDFMes() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const pw=210, ph=297, margin=16;
+  const mk = document.getElementById('mesSelector').value || getMonthKey(getTodayISO());
+  const days = availableDates.filter(d=>d.startsWith(mk)).sort();
+
+  let y = pdfHeader(doc,pw,'REPORTE MENSUAL DE ASISTENCIA',getMonthLabel(mk).toUpperCase());
+  const rows=days.map(d=>({d,s:computeDayStats(d)}));
+  doc.autoTable({
+    startY:y,
+    head:[['FECHA','PUNTUALES','TARDANZAS','AUSENTES','% ASISTENCIA']],
+    body:rows.map(({d,s})=>[formatDateFull(d),String(s.puntuales),String(s.tardes),String(s.ausentes),s.total>0?s.pct+'%':'—']),
+    margin:{left:margin,right:margin},
+    headStyles:{fillColor:[10,22,40],textColor:[201,168,76],fontStyle:'bold',fontSize:8,cellPadding:4},
+    bodyStyles:{fontSize:8,cellPadding:4,textColor:[40,40,55],lineColor:[220,225,235],lineWidth:0.2},
+    alternateRowStyles:{fillColor:[248,248,252]},
+    didDrawPage(data){pdfFooter(doc,pw,ph,margin,data.pageNumber,doc.internal.getNumberOfPages());}
+  });
+  doc.save(`Reporte_Mensual_${mk}.pdf`);
+}
+
+// ── PDF: POR DOCENTE ──
+function exportPDFDocentes() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const pw=297, ph=210, margin=16;
+  const mk = document.getElementById('mesDocenteSelector').value || getMonthKey(getTodayISO());
+  const days = availableDates.filter(d=>d.startsWith(mk));
+  const totalDays = days.length||1;
+
+  let y = pdfHeader(doc,pw,'ESTADÍSTICAS POR DOCENTE',getMonthLabel(mk).toUpperCase());
+
+  const teacherMap={};
+  days.forEach(d=>{
+    const records=allAsistencia[d]||{};
+    Object.values(records).forEach(r=>{
+      if(!teacherMap[r.dni]) teacherMap[r.dni]={nombre:r.nombre,dni:r.dni,puntuales:0,tardes:0,presentes:0};
+      const tarde=isLate(r.hora);
+      teacherMap[r.dni].presentes++;
+      if(tarde) teacherMap[r.dni].tardes++; else teacherMap[r.dni].puntuales++;
+    });
+  });
+  const arr=Object.values(teacherMap).sort((a,b)=>b.presentes-a.presentes);
+
+  doc.autoTable({
+    startY:y,
+    head:[['#','DOCENTE','DNI','PUNTUAL','TARDE','AUSENTE','DÍAS REG.','% ASISTENCIA']],
+    body:arr.map((t,i)=>{
+      const aus=Math.max(0,totalDays-t.presentes);
+      const pct=Math.round(t.presentes/totalDays*100);
+      return [String(i+1),t.nombre,t.dni,String(t.puntuales),String(t.tardes),String(aus),`${t.presentes}/${totalDays}`,pct+'%'];
+    }),
+    margin:{left:margin,right:margin},
+    headStyles:{fillColor:[10,22,40],textColor:[201,168,76],fontStyle:'bold',fontSize:8,cellPadding:4},
+    bodyStyles:{fontSize:8,cellPadding:3.5,textColor:[40,40,55],lineColor:[220,225,235],lineWidth:0.2},
+    alternateRowStyles:{fillColor:[248,248,252]},
+    columnStyles:{0:{halign:'center',cellWidth:10},2:{cellWidth:24},7:{halign:'center'}},
+    didParseCell(data){
+      if(data.column.index===7&&data.section==='body'){
+        const pct=parseInt(data.cell.raw);
+        data.cell.styles.textColor=pct>=80?[27,163,87]:pct>=50?[200,130,0]:[200,50,50];
+        data.cell.styles.fontStyle='bold';
+      }
+    },
+    didDrawPage(data){pdfFooter(doc,pw,ph,margin,data.pageNumber,doc.internal.getNumberOfPages());}
+  });
+  doc.save(`Estadisticas_Docentes_${mk}.pdf`);
+}
+
+// ══════════════════════════════════════
+// CAMBIAR CONTRASEÑA
+// ══════════════════════════════════════
+function showChangePwdModal() {
+  document.getElementById('cpActual').value  = '';
+  document.getElementById('cpNueva1').value  = '';
+  document.getElementById('cpNueva2').value  = '';
+  document.getElementById('cpError').textContent    = '';
+  document.getElementById('pwdStrength').textContent = '';
+  document.getElementById('changePwdModal').classList.add('active');
+  setTimeout(() => document.getElementById('cpActual').focus(), 100);
+}
+
+function closeChangePwdModal() {
+  document.getElementById('changePwdModal').classList.remove('active');
+}
+
+function toggleModalField(id) {
+  const i = document.getElementById(id);
+  i.type = i.type === 'password' ? 'text' : 'password';
+}
+
+function checkPwdStrength(pwd) {
+  const el = document.getElementById('pwdStrength');
+  if(!pwd) { el.textContent = ''; return; }
+  let score = 0;
+  if(pwd.length >= 6)  score++;
+  if(pwd.length >= 10) score++;
+  if(/[A-Z]/.test(pwd)) score++;
+  if(/[0-9]/.test(pwd)) score++;
+  if(/[^A-Za-z0-9]/.test(pwd)) score++;
+  const levels = [
+    {label:'Muy débil',  color:'#e74c3c'},
+    {label:'Débil',      color:'#e67e22'},
+    {label:'Regular',    color:'#f1c40f'},
+    {label:'Fuerte',     color:'#2ecc71'},
+    {label:'Muy fuerte', color:'#27ae60'},
+  ];
+  const l = levels[Math.min(score, 4)];
+  el.innerHTML = `<span style="color:${l.color};font-weight:600;">🔒 Seguridad: ${l.label}</span>`;
+}
+
+function confirmChangePwd() {
+  const actual = document.getElementById('cpActual').value;
+  const nueva1 = document.getElementById('cpNueva1').value.trim();
+  const nueva2 = document.getElementById('cpNueva2').value.trim();
+  const err    = document.getElementById('cpError');
+
+  if(actual !== DIR_PASSWORD) {
+    err.textContent = '❌ La contraseña actual es incorrecta.'; return;
+  }
+  if(!nueva1 || nueva1.length < 6) {
+    err.textContent = '⚠️ La nueva contraseña debe tener al menos 6 caracteres.'; return;
+  }
+  if(nueva1 !== nueva2) {
+    err.textContent = '❌ Las contraseñas nuevas no coinciden.'; return;
+  }
+  if(nueva1 === actual) {
+    err.textContent = '⚠️ La nueva contraseña debe ser diferente a la actual.'; return;
+  }
+
+  err.textContent = '⏳ Guardando...';
+
+  // Save to Firebase via REST (works even before SDK fully loads)
+  fetch(`https://john-andrews-4c50b-default-rtdb.firebaseio.com/director/password.json`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(nueva1)
+  })
+  .then(r => {
+    if(!r.ok) throw new Error('Error HTTP ' + r.status);
+    DIR_PASSWORD = nueva1; // update in memory
+    closeChangePwdModal();
+    showSuccessToast('✅ Contraseña actualizada y guardada correctamente en todos los dispositivos.');
+  })
+  .catch(e => {
+    console.error(e);
+    err.textContent = '❌ Error al guardar en Firebase. Verifica tu conexión.';
+  });
+}
+
+function showSuccessToast(msg) {
+  document.getElementById('toastBody').innerHTML = msg;
+  const toast = document.getElementById('notiToast');
+  toast.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(closeToast, 6000);
+}
+
+// Close modal clicking outside
+window.addEventListener('click', e => {
+  const modal = document.getElementById('changePwdModal');
+  if(e.target === modal) closeChangePwdModal();
+});
+function initFirebase() {
+  try {
+    firebase.initializeApp(FB_CONFIG);
+    fbDb = firebase.database();
+
+    // Init FCM Messaging for background push notifications
+    if(firebase.messaging && firebase.messaging.isSupported()) {
+      try {
+        window._fbMessaging = firebase.messaging();
+        // Handle foreground messages
+        window._fbMessaging.onMessage(payload => {
+          console.log('[FCM] Mensaje en primer plano:', payload);
+          const nombre = payload.notification?.title || 'Docente';
+          const body   = payload.notification?.body  || '';
+          const tarde  = body.toLowerCase().includes('tard');
+          showNotiToast(nombre, '', tarde);
+        });
+      } catch(e) { console.warn('[FCM] Messaging no disponible:', e); }
+    }
+
+    fbDb.ref('.info/connected').on('value', snap => setConn(snap.val() ? 'live' : 'offline'));
+
+    // Watch all resumen data
+    fbDb.ref('resumen').on('value', snap => {
+      const data = snap.val() || {};
+      allResumen = data;
+      const today = getTodayISO();
+      availableDates = Object.keys(data);
+      if(!availableDates.includes(today)) availableDates.push(today);
+      renderDateTabs();
+      buildMesSelector();
+      buildMesDocenteSelector();
+    });
+
+    // Watch all asistencia data (for stats computation)
+    fbDb.ref('asistencia').on('value', snap => {
+      allAsistencia = snap.val() || {};
+      // Re-render current tab stats if visible
+      const active = document.querySelector('.tab-panel.active');
+      if(active && active.id === 'tab7dias') render7dias();
+      if(active && active.id === 'tabMes') renderMes();
+      if(active && active.id === 'tabDocente') renderDocenteStats();
+    });
+
+    loadDayData(selectedDate);
+
+  } catch(e) {
+    console.error(e);
+    setConn('offline');
+    document.getElementById('feedList').innerHTML =
+      `<div class="feed-empty"><div class="ei">❌</div><p>Error al conectar con Firebase.</p></div>`;
+  }
+}
+</script>
+</body>
+</html>
