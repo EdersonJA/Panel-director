@@ -493,13 +493,14 @@ const HORA_LIMITE_H = 6;
 const HORA_LIMITE_M = 51;
 
 let fbDb;
-let DIR_PASSWORD = DIR_PASSWORD_DEFAULT; // se actualiza desde Firebase
-let pwdLoaded = false; // indica si ya cargamos la pwd de Firebase
+let DIR_PASSWORD = DIR_PASSWORD_DEFAULT;
+let pwdLoaded = false;
+let selectedDate = new Date().toISOString().split('T')[0]; // hoy en ISO
 let knownKeys = new Set();
 let firstLoad = true;
 let availableDates = [];
-let allResumen = {}; // { isoDate: {total, presentes, tardes, ausentes, ...} }
-let allAsistencia = {}; // { isoDate: { key: {dni, nombre, hora, ts} } }
+let allResumen = {};
+let allAsistencia = {};
 
 // ══════════════════════════════════════
 // UTILS
